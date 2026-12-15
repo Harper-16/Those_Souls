@@ -1,0 +1,47 @@
+{
+  "format": "those-souls-creature-v1",
+  "name": "Ember Grazer",
+  "species": "Soulia spiralis",
+  "author": "those-souls",
+  "description": "A social spiral grazer that follows herd-mates and crops plants and Lenia mist.",
+  "diet": "herbivore",
+  "shape": "spiral",
+  "arms": 3,
+  "twist": 0.35,
+  "pigment_hue": 0.055,
+  "pigment_saturation": 0.92,
+  "pigment_pattern": "banded",
+  "body_size": 5.2,
+  "max_speed": 78.0,
+  "vision_radius": 40.0,
+  "metabolism": 0.52,
+  "photosynthesis": 0.12,
+  "armor": 0.18,
+  "aggression": 0.08,
+  "gregariousness": 0.72,
+  "exploration": 0.35,
+  "dormancy": 0.55,
+  "mutation_rate": 0.025,
+  "starting_energy": 245.0,
+  "brain_seed": 1101,
+  "abilities": {
+    "hunt": false,
+    "graze": true,
+    "photosynthesize": true,
+    "hibernate": true,
+    "reproduce": true
+  },
+  "locked_traits": [
+    "diet"
+  ],
+  "trait_limits": {
+    "max_speed": [
+      45.0,
+      105.0
+    ],
+    "armor": [
+      0.0,
+      0.45
+    ]
+  }
+}

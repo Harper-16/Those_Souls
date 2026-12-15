@@ -1,0 +1,47 @@
+{
+  "format": "those-souls-creature-v1",
+  "name": "Static Wisp",
+  "species": "Tierria noctis",
+  "author": "those-souls",
+  "description": "Fast, erratic explorer with strong mutation. May radiate into strange forms or vanish.",
+  "diet": "carnivore",
+  "shape": "branch",
+  "arms": 2,
+  "twist": 0.65,
+  "pigment_hue": 0.76,
+  "pigment_saturation": 0.85,
+  "pigment_pattern": "spotted",
+  "body_size": 3.9,
+  "max_speed": 112.0,
+  "vision_radius": 62.0,
+  "metabolism": 0.66,
+  "photosynthesis": 0.05,
+  "armor": 0.12,
+  "aggression": 0.7,
+  "gregariousness": 0.1,
+  "exploration": 0.95,
+  "dormancy": 0.1,
+  "mutation_rate": 0.075,
+  "starting_energy": 205.0,
+  "brain_seed": 6647,
+  "abilities": {
+    "hunt": true,
+    "graze": false,
+    "photosynthesize": true,
+    "hibernate": true,
+    "reproduce": true
+  },
+  "locked_traits": [
+    "diet"
+  ],
+  "trait_limits": {
+    "vision_radius": [
+      30.0,
+      85.0
+    ],
+    "max_speed": [
+      60.0,
+      125.0
+    ]
+  }
+}

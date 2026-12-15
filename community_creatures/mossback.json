@@ -1,0 +1,47 @@
+{
+  "format": "those-souls-creature-v1",
+  "name": "Mossback",
+  "species": "Gaiana fragilis",
+  "author": "those-souls",
+  "description": "Slow, patient ring grazer with strong armor and hibernation. Relies on sunlight and patience.",
+  "diet": "herbivore",
+  "shape": "ring",
+  "arms": 4,
+  "twist": 0.15,
+  "pigment_hue": 0.31,
+  "pigment_saturation": 0.78,
+  "pigment_pattern": "solid",
+  "body_size": 6.8,
+  "max_speed": 46.0,
+  "vision_radius": 28.0,
+  "metabolism": 0.34,
+  "photosynthesis": 0.55,
+  "armor": 0.55,
+  "aggression": 0.02,
+  "gregariousness": -0.1,
+  "exploration": 0.15,
+  "dormancy": 0.85,
+  "mutation_rate": 0.014,
+  "starting_energy": 290.0,
+  "brain_seed": 3313,
+  "abilities": {
+    "hunt": false,
+    "graze": true,
+    "photosynthesize": true,
+    "hibernate": true,
+    "reproduce": true
+  },
+  "locked_traits": [
+    "diet"
+  ],
+  "trait_limits": {
+    "body_size": [
+      4.0,
+      9.0
+    ],
+    "max_speed": [
+      25.0,
+      70.0
+    ]
+  }
+}

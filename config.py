@@ -1,0 +1,172 @@
+"""Settings for the unified digital-life simulation."""
+
+# Layout: the living world renders on the left and the observatory sidebar on
+# the right. The logical cell grid stays 240 x 160 with the default window.
+WORLD_PIXEL_WIDTH = 1200
+WORLD_PIXEL_HEIGHT = 800
+SIDEBAR_WIDTH = 300
+WINDOW_WIDTH = WORLD_PIXEL_WIDTH + SIDEBAR_WIDTH
+WINDOW_HEIGHT = WORLD_PIXEL_HEIGHT
+CELL_PIXEL_SIZE = 5
+WORLD_WIDTH = WORLD_PIXEL_WIDTH // CELL_PIXEL_SIZE
+WORLD_HEIGHT = WORLD_PIXEL_HEIGHT // CELL_PIXEL_SIZE
+RENDER_FPS = 60
+SIMULATION_HZ = 30
+MAX_SPEED_MULTIPLIER = 8
+HISTORY_INTERVAL = 0.5
+HISTORY_LENGTH = 180
+
+INITIAL_POPULATION = 22
+INITIAL_PLANTS = 720
+MAX_POPULATION = 250
+MAX_CELL_COUNT = 18_000
+
+BRAIN_FORMATION_CELLS = 5
+INITIAL_SEED_MIN_CELLS = 40
+INITIAL_SEED_MAX_CELLS = 70
+CELL_CRAWL_DIVISIONS = 1
+CELL_CRAWL_INTERVAL = 0.28
+CELL_MOVEMENT_COST = 0.001
+TRAIL_FADE_RATE = 1.2
+CELL_SEED_OFFSETS = ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))
+CELL_ENERGY_CAPACITY = 12.0
+CELL_MAINTENANCE = 0.004
+CELL_GROWTH_COST = 0.08
+CELL_DIVISION_INTERVAL = 0.12
+LENIA_GROWTH_THRESHOLD = 0.55
+
+PLANT_CELL_ENERGY = 20.0
+PLANT_GROWTH_RATE = 0.55
+PLANT_SPREAD_FACTOR = 0.08
+MAX_PLANT_GROWTH_PER_STEP = 4
+PLANT_COVERAGE_CAPACITY = 0.1
+
+CREATURE_VISION_RADIUS = 32.0
+CREATURE_MAX_SPEED = 72.0
+CREATURE_TURN_RATE = 3.2
+CREATURE_RADIUS = 5.0
+CREATURE_MAX_ENERGY = 100.0
+CREATURE_STARTING_ENERGY = 240.0
+CREATURE_STARTING_HEALTH = 100.0
+CREATURE_METABOLISM = 0.55
+CREATURE_MUTATION_RATE = 0.02
+INITIAL_HERBIVORE_FRACTION = 0.68
+INITIAL_OMNIVORE_FRACTION = 0.16
+DIET_MUTATION_CHANCE = 0.04
+MORPHOLOGY_MUTATION_RATE = 0.18
+MORPHOLOGY_MUTATION_STRENGTH = 0.12
+PREDATION_ACTION_THRESHOLD = 0.4
+PREDATION_ENERGY = 55.0
+PREDATION_RANGE = 2
+PREDATION_DAMAGE = 35.0
+PREDATION_COOLDOWN = 1.0
+PHOTOSYNTHESIS_ENERGY_PER_CELL = 0.035
+CHEMICAL_DIFFUSION_RATE = 0.25
+PLANT_CO2_UPTAKE_RATE = 0.0035
+PLANT_NUTRIENT_COST = 0.04
+ANIMAL_OXYGEN_USE_RATE = 0.0018
+WASTE_RECYCLING_RATE = 0.025
+WEATHERING_RATE = 0.08
+DAY_CYCLE_SECONDS = 90.0
+HIBERNATION_ENERGY_FRACTION = 0.08
+HIBERNATION_WAKE_ENERGY_FRACTION = 0.25
+HIBERNATION_HEALTH_DECAY = 0.01
+
+REPRODUCTION_MIN_AGE = 8.0
+REPRODUCTION_MIN_CELLS = 36
+REPRODUCTION_MIN_ENERGY = 80.0
+REPRODUCTION_ENERGY_COST = 40.0
+REPRODUCTION_CHILD_ENERGY = 160.0
+REPRODUCTION_COOLDOWN = 20.0
+REPRODUCTION_ACTION_THRESHOLD = 0.48
+MUTATION_WEIGHT_STRENGTH = 0.18
+
+# ---------------------------------------------------------------------------
+# Unified layer toggles (keys 1-6) and shared subsystem names.
+# ---------------------------------------------------------------------------
+SYSTEM_ORDER = ("lenia", "tierra", "avida", "particles", "boids", "ecosystem")
+SYSTEM_LABELS = {
+    "lenia": "Lenia",
+    "tierra": "Tierra",
+    "avida": "Avida",
+    "particles": "Particle Life",
+    "boids": "Boids",
+    "ecosystem": "Ecosystem",
+}
+
+# ---------------------------------------------------------------------------
+# Lenia: continuous cellular automaton ("microbial mist") layer.
+# ---------------------------------------------------------------------------
+LENIA_SCALE = 2
+LENIA_WIDTH = (WORLD_WIDTH + LENIA_SCALE - 1) // LENIA_SCALE
+LENIA_HEIGHT = (WORLD_HEIGHT + LENIA_SCALE - 1) // LENIA_SCALE
+LENIA_KERNEL_RADIUS = 7
+LENIA_KERNEL_CENTER = 3.5
+LENIA_KERNEL_WIDTH = 1.8
+LENIA_MU = 0.16
+LENIA_SIGMA = 0.05
+LENIA_RATE = 2.4
+LENIA_SEED_BLOBS = 14
+LENIA_RESOURCE_GAIN = 1.6
+LENIA_CO2_UPTAKE_RATE = 0.035
+LENIA_NUTRIENT_USE_RATE = 0.018
+LENIA_GRAZE_THRESHOLD = 0.10
+LENIA_GRAZE_AMOUNT = 0.12
+LENIA_GRAZE_ENERGY = 18.0
+
+# ---------------------------------------------------------------------------
+# Particle Life: species interacting through an asymmetric force matrix.
+# ---------------------------------------------------------------------------
+PARTICLE_COUNT = 240
+PARTICLE_SPECIES = 6
+PARTICLE_RADIUS = 18.0
+PARTICLE_BETA = 0.3
+PARTICLE_FORCE_SCALE = 1.4
+PARTICLE_MAX_SPEED = 42.0
+PARTICLE_FRICTION_HALF_LIFE = 0.075
+PARTICLE_SUBSTEPS = 1
+PARTICLE_NUTRIENT_RATE = 0.0018
+
+# ---------------------------------------------------------------------------
+# Boids: collective motion and pollination.
+# ---------------------------------------------------------------------------
+BOID_COUNT = 84
+BOID_VISION_RADIUS = 22.0
+BOID_SEPARATION_RADIUS = 6.5
+BOID_THREAT_RADIUS = 30.0
+BOID_MAX_SPEED = 48.0
+BOID_MIN_SPEED = 18.0
+BOID_MAX_ACCEL = 46.0
+BOID_SEPARATION_WEIGHT = 2.2
+BOID_ALIGNMENT_WEIGHT = 0.9
+BOID_COHESION_WEIGHT = 0.55
+BOID_THREAT_WEIGHT = 3.2
+BOID_WANDER_STRENGTH = 8.0
+BOID_POLLINATION_RATE = 0.55
+BOID_POLLINATION_CHANCE = 0.35
+BOID_GUANO_RATE = 0.004
+
+# ---------------------------------------------------------------------------
+# Tierra: self-copying digital organisms competing for CPU slices and memory.
+# ---------------------------------------------------------------------------
+TIERRA_INITIAL_POPULATION = 24
+TIERRA_MAX_POPULATION = 160
+TIERRA_MEMORY_CAPACITY = 4096
+TIERRA_CYCLES_PER_SECOND = 3600.0
+TIERRA_COPY_MUTATION_RATE = 0.0035
+TIERRA_INITIAL_JUNK = 8
+
+# ---------------------------------------------------------------------------
+# Avida: instruction-executing digital organisms earning energy from tasks.
+# ---------------------------------------------------------------------------
+AVIDA_MAX_POPULATION = 96
+AVIDA_CYCLES_PER_SECOND = 2400.0
+AVIDA_MUTATION_RATE = 0.018
+AVIDA_INSTRUCTION_COST = 0.012
+AVIDA_UPKEEP_PER_SECOND = 0.28
+AVIDA_REPRODUCTION_THRESHOLD = 34.0
+AVIDA_STARTING_ENERGY = 22.0
+AVIDA_MAX_ENERGY = 120.0
+AVIDA_TASK_PROOF_INPUTS = 4
+DIGITAL_NUTRIENT_FLUX = 0.0022
+

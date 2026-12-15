@@ -1,0 +1,48 @@
+{
+  "format": "those-souls-creature-v1",
+  "name": "Thorn Stalker",
+  "species": "Soulia ferox",
+  "author": "those-souls",
+  "description": "Armoured pack hunter. Cannot photosynthesize or rest through famine; must keep hunting.",
+  "diet": "carnivore",
+  "shape": "branch",
+  "arms": 5,
+  "twist": -0.45,
+  "pigment_hue": 0.965,
+  "pigment_saturation": 0.9,
+  "pigment_pattern": "spotted",
+  "body_size": 6.0,
+  "max_speed": 96.0,
+  "vision_radius": 48.0,
+  "metabolism": 0.72,
+  "photosynthesis": 0.0,
+  "armor": 0.42,
+  "aggression": 0.88,
+  "gregariousness": 0.35,
+  "exploration": 0.4,
+  "dormancy": 0.0,
+  "mutation_rate": 0.02,
+  "starting_energy": 270.0,
+  "brain_seed": 2207,
+  "abilities": {
+    "hunt": true,
+    "graze": false,
+    "photosynthesize": false,
+    "hibernate": false,
+    "reproduce": true
+  },
+  "locked_traits": [
+    "diet",
+    "photosynthesis"
+  ],
+  "trait_limits": {
+    "aggression": [
+      0.65,
+      1.0
+    ],
+    "armor": [
+      0.2,
+      0.75
+    ]
+  }
+}

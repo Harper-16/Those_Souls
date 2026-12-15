@@ -1,0 +1,45 @@
+{
+  "format": "those-souls-creature-v1",
+  "name": "Glass Drifter",
+  "species": "Lenia lucidus",
+  "author": "those-souls",
+  "description": "Fragile omnivore that photosynthesizes and explores widely. Low armor, fast mutation.",
+  "diet": "omnivore",
+  "shape": "radial",
+  "arms": 4,
+  "twist": 0.1,
+  "pigment_hue": 0.52,
+  "pigment_saturation": 0.9,
+  "pigment_pattern": "gradient",
+  "body_size": 4.3,
+  "max_speed": 88.0,
+  "vision_radius": 56.0,
+  "metabolism": 0.46,
+  "photosynthesis": 0.42,
+  "armor": 0.06,
+  "aggression": 0.32,
+  "gregariousness": -0.25,
+  "exploration": 0.85,
+  "dormancy": 0.2,
+  "mutation_rate": 0.055,
+  "starting_energy": 215.0,
+  "brain_seed": 4421,
+  "abilities": {
+    "hunt": true,
+    "graze": true,
+    "photosynthesize": true,
+    "hibernate": true,
+    "reproduce": true
+  },
+  "locked_traits": [],
+  "trait_limits": {
+    "armor": [
+      0.0,
+      0.2
+    ],
+    "metabolism": [
+      0.3,
+      0.7
+    ]
+  }
+}

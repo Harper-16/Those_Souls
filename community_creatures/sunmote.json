@@ -1,0 +1,49 @@
+{
+  "format": "those-souls-creature-v1",
+  "name": "Sunmote",
+  "species": "Lenia solaris",
+  "author": "those-souls",
+  "description": "Pure solar autotroph lineage. Cannot hunt, cannot eat plants and cannot hibernate.",
+  "diet": "herbivore",
+  "shape": "radial",
+  "arms": 6,
+  "twist": 0.0,
+  "pigment_hue": 0.14,
+  "pigment_saturation": 0.98,
+  "pigment_pattern": "gradient",
+  "body_size": 4.6,
+  "max_speed": 44.0,
+  "vision_radius": 34.0,
+  "metabolism": 0.33,
+  "photosynthesis": 1.0,
+  "armor": 0.1,
+  "aggression": 0.0,
+  "gregariousness": 0.25,
+  "exploration": 0.5,
+  "dormancy": 0.0,
+  "mutation_rate": 0.03,
+  "starting_energy": 230.0,
+  "brain_seed": 5531,
+  "abilities": {
+    "hunt": false,
+    "graze": false,
+    "photosynthesize": true,
+    "hibernate": false,
+    "reproduce": true
+  },
+  "locked_traits": [
+    "diet",
+    "dormancy",
+    "photosynthesis"
+  ],
+  "trait_limits": {
+    "photosynthesis": [
+      1.0,
+      1.0
+    ],
+    "dormancy": [
+      0.0,
+      0.0
+    ]
+  }
+}
