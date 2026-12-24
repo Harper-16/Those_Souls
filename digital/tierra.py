@@ -223,33 +223,88 @@ class TierraPool:
         }
         self._scheduler_cursor = (start + extra) % max(1, n)
         cycles_used = 0
+        organisms = self.organisms
+        kill = self._kill
+        execute = self._execute_instruction
         for organism in order:
-            if organism.organism_id not in self.organisms:
+            organism_id = organism.organism_id
+            if organism_id not in organisms:
                 continue
-            organism.cpu_credit += share + (1 if organism.organism_id in bonus_ids else 0)
+            organism.cpu_credit += share + (1 if organism_id in bonus_ids else 0)
             allowance = int(organism.cpu_credit)
             if allowance <= 0:
                 continue
             organism.cpu_credit -= allowance
             # Keep one slow organism from executing an unbounded burst if dt is
             # unusually large; unused credit remains for the next tick.
-            allowance = min(allowance, 96)
+            if allowance > 96:
+                allowance = 96
             executed = 0
-            while executed < allowance and organism.organism_id in self.organisms:
-                self._execute_instruction(organism)
+            genome = organism.genome
+            if not genome:
+                cycles_used += 1
+                kill(organism)
+                continue
+            genome_len = len(genome)
+            age_limit = 16 * genome_len + 48
+            copy_index = None
+            try:
+                copy_index = genome.index(TIERRA_COPY)
+            except ValueError:
+                pass
+            pc = organism.pc
+            while executed < allowance:
+                op = genome[pc]
+                pc += 1
+                if pc == genome_len:
+                    pc = 0
+                organism.pc = pc
+                organism.cycle_age += 1
+                cycles_since_birth = organism.cycles_since_birth + 1
+                organism.cycles_since_birth = cycles_since_birth
                 executed += 1
                 cycles_used += 1
-                if organism.organism_id not in self.organisms:
-                    break
-                if organism.cycles_since_birth > self._age_limit(organism):
-                    self._kill(organism)
+                if op == TIERRA_COPY:
+                    if organism.allocated:
+                        read_pointer = organism.read_pointer
+                        if read_pointer < genome_len:
+                            organism.child_buffer.append(genome[read_pointer])
+                            organism.read_pointer = read_pointer + 1
+                elif op == TIERRA_LOOP:
+                    if organism.allocated and organism.read_pointer < genome_len:
+                        if copy_index is not None:
+                            pc = copy_index
+                            organism.pc = pc
+                elif op == TIERRA_ALLOC:
+                    organism.child_buffer = []
+                    organism.read_pointer = 0
+                    organism.allocated = True
+                elif op == TIERRA_DIVIDE:
+                    if (
+                        organism.allocated
+                        and organism.read_pointer >= genome_len
+                        and organism.child_buffer
+                    ):
+                        child_genome = self.mutate_genome(organism.child_buffer)
+                        child = self._add_organism(
+                            child_genome,
+                            generation=organism.generation + 1,
+                            parent_id=organism_id,
+                        )
+                        # Whether or not memory was available, the copy cycle concludes.
+                        organism.child_buffer = []
+                        organism.read_pointer = 0
+                        organism.allocated = False
+                        if child is not None:
+                            organism.offspring += 1
+                            organism.cycles_since_birth = 0
+                            cycles_since_birth = 0
+                if cycles_since_birth > age_limit:
+                    kill(organism)
                     break
             # Return cycles that were not executed (only happens on death or cap).
-            if executed < allowance and organism.organism_id in self.organisms:
+            if executed < allowance and organism_id in organisms:
                 organism.cpu_credit += allowance - executed
-            if executed == allowance:
-                # If we capped a very large allowance, preserve the remainder.
-                pass
         self.last_cycles = cycles_used
 
     @staticmethod

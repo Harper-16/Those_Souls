@@ -79,6 +79,13 @@ LOGIC_TASKS: tuple[LogicTask, ...] = (
     LogicTask("ANDN", 3, 26.0, lambda a, b: (a & (~b)) & 0xFF),
 )
 TASK_INDEX = {task.name: index for index, task in enumerate(LOGIC_TASKS)}
+TASK_COUNT = len(LOGIC_TASKS)
+TASK_BITS = tuple(1 << index for index in range(TASK_COUNT))
+TASK_OUTPUTS = tuple(
+    tuple(task.evaluate(a, b) for a, b in INPUT_PAIRS)
+    for task in LOGIC_TASKS
+)
+INPUT_PAIR_COUNT = len(INPUT_PAIRS)
 
 _DESIGNED_GENOMES: dict[str, list[int]] = {
     "NOT": [AVIDA_READ_A, AVIDA_NOT, AVIDA_WRITE, AVIDA_REPRO],
@@ -297,30 +304,83 @@ class AvidaPopulation:
             return
 
         living = list(self.organisms.values())
-        weights = [self.merit(organism) for organism in living]
+        weights = [1.0 + 0.5 * organism.task_mask.bit_count() for organism in living]
         total_weight = sum(weights)
         newborns: list[AvidaOrganism] = []
         cycles_used = 0
+        organisms = self.organisms
+        input_pairs = INPUT_PAIRS
+        input_pair_count = INPUT_PAIR_COUNT
+        evaluate_write = self._evaluate_write
+        reproduce = self._reproduce
+        kill = self._kill
         for organism, weight in zip(living, weights):
-            if organism.organism_id not in self.organisms:
+            organism_id = organism.organism_id
+            if organism_id not in organisms:
                 continue
             organism.cpu_credit += whole * (weight / total_weight)
-            allowance = min(64, int(organism.cpu_credit))
+            allowance = int(organism.cpu_credit)
+            if allowance > 64:
+                allowance = 64
             if allowance <= 0:
                 continue
             organism.cpu_credit -= allowance
+            genome = organism.genome
+            if not genome:
+                organism.energy = 0.0
+                cycles_used += 1
+                kill(organism)
+                continue
+            genome_len = len(genome)
+            ip = organism.ip
+            if ip >= genome_len:
+                ip = ip % genome_len
             executed = 0
-            while executed < allowance and organism.organism_id in self.organisms:
-                self._execute_instruction(organism, newborns)
+            while executed < allowance:
+                op = genome[ip]
+                ip += 1
+                if ip == genome_len:
+                    ip = 0
+                organism.ip = ip
+                organism.age_cycles += 1
+                organism.energy -= AVIDA_INSTRUCTION_COST
                 executed += 1
                 cycles_used += 1
+                if op == AVIDA_NOP:
+                    pass
+                elif op == AVIDA_READ_A:
+                    pair_index = (organism.input_phase + organism.writes) % input_pair_count
+                    organism.r0 = input_pairs[pair_index][0]
+                elif op == AVIDA_READ_B:
+                    pair_index = (organism.input_phase + organism.writes) % input_pair_count
+                    organism.r1 = input_pairs[pair_index][1]
+                elif op == AVIDA_NOT:
+                    organism.r0 = (~organism.r0) & 0xFF
+                elif op == AVIDA_NAND:
+                    organism.r0 = (~(organism.r0 & organism.r1)) & 0xFF
+                elif op == AVIDA_AND:
+                    organism.r0 = organism.r0 & organism.r1
+                elif op == AVIDA_OR:
+                    organism.r0 = organism.r0 | organism.r1
+                elif op == AVIDA_XOR:
+                    organism.r0 = organism.r0 ^ organism.r1
+                elif op == AVIDA_SWAP:
+                    organism.r0, organism.r1 = organism.r1, organism.r0
+                elif op == AVIDA_SHIFT_L:
+                    organism.r0 = (organism.r0 << 1) & 0xFF
+                elif op == AVIDA_SHIFT_R:
+                    organism.r0 = organism.r0 >> 1
+                elif op == AVIDA_WRITE:
+                    evaluate_write(organism)
+                elif op == AVIDA_REPRO:
+                    reproduce(organism, newborns)
                 if (
                     organism.energy <= 0
                     or organism.age_cycles > AVIDA_MAX_AGE_CYCLES
                 ):
-                    self._kill(organism)
+                    kill(organism)
                     break
-            if executed < allowance and organism.organism_id in self.organisms:
+            if executed < allowance and organism_id in organisms:
                 organism.cpu_credit += allowance - executed
         for child in newborns:
             if len(self.organisms) >= self.max_population:
@@ -394,29 +454,36 @@ class AvidaPopulation:
             return
 
     def _evaluate_write(self, organism: AvidaOrganism) -> None:
-        organism.out = organism.r0 & 0xFF
-        pair_index = (organism.input_phase + organism.writes) % len(INPUT_PAIRS)
-        a, b = INPUT_PAIRS[pair_index]
+        out = organism.r0 & 0xFF
+        organism.out = out
+        pair_index = (organism.input_phase + organism.writes) % INPUT_PAIR_COUNT
         input_bit = 1 << pair_index
-        for index, task in enumerate(LOGIC_TASKS):
-            task_bit = 1 << index
-            if organism.task_mask & task_bit:
+        task_mask = organism.task_mask
+        matches = organism.matches
+        task_outputs = TASK_OUTPUTS
+        task_counts = self.task_counts
+        tasks_seen = self.tasks_seen
+        for index in range(TASK_COUNT):
+            task_bit = TASK_BITS[index]
+            if task_mask & task_bit:
                 continue
-            if organism.out == task.evaluate(a, b):
-                organism.matches[index] |= input_bit
-                if (
-                    organism.matches[index].bit_count()
-                    >= AVIDA_TASK_PROOF_INPUTS
-                ):
-                    organism.task_mask |= task_bit
-                    organism.energy = min(AVIDA_MAX_ENERGY, organism.energy + task.reward)
-                    self.task_counts[task.name] += 1
-                    self.tasks_seen.add(task.name)
-                    self.highest_complexity = max(
-                        self.highest_complexity, task.complexity
+            if out == task_outputs[index][pair_index]:
+                matched = matches[index] | input_bit
+                matches[index] = matched
+                if matched.bit_count() >= AVIDA_TASK_PROOF_INPUTS:
+                    task_mask |= task_bit
+                    task = LOGIC_TASKS[index]
+                    energy = organism.energy + task.reward
+                    organism.energy = (
+                        AVIDA_MAX_ENERGY if energy > AVIDA_MAX_ENERGY else energy
                     )
+                    task_counts[task.name] += 1
+                    tasks_seen.add(task.name)
+                    if task.complexity > self.highest_complexity:
+                        self.highest_complexity = task.complexity
             else:
-                organism.matches[index] = 0
+                matches[index] = 0
+        organism.task_mask = task_mask
         organism.writes += 1
 
     def _reproduce(

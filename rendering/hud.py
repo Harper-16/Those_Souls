@@ -70,9 +70,49 @@ class HUD:
         self.pause_button_rect = pygame.Rect(SIDEBAR_X + 10, FOOTER_Y, 86, 34)
         self.reset_button_rect = pygame.Rect(SIDEBAR_X + 102, FOOTER_Y, 82, 34)
         self.forge_button_rect = pygame.Rect(SIDEBAR_X + 190, FOOTER_Y, 100, 34)
+        self._cache_surface: pygame.Surface | None = None
+        self._cache_state: tuple | None = None
+        self._cache_time = -10000
 
     # ----------------------------------------------------------------- drawing
     def draw(self, surface: pygame.Surface, simulation) -> None:
+        world = simulation.world
+        selected = simulation.selected_organism
+        selected_id = (
+            selected.organism_id
+            if selected is not None and selected in world.organisms.values()
+            else 0
+        )
+        state = (
+            id(world),
+            bool(simulation.paused),
+            simulation.speed_multiplier,
+            selected_id,
+            tuple(
+                bool(world.systems.get(key, True)) for key in SYSTEM_ORDER
+            ),
+        )
+        try:
+            now = pygame.time.get_ticks()
+        except Exception:
+            now = 0
+        if self._cache_surface is None:
+            self._cache_surface = pygame.Surface(
+                (WINDOW_WIDTH, WINDOW_HEIGHT)
+            )
+            self._cache_state = None
+            self._cache_time = -10000
+        if state != self._cache_state or now - self._cache_time >= 100:
+            self._render(self._cache_surface, simulation)
+            self._cache_state = state
+            self._cache_time = now
+        surface.blit(
+            self._cache_surface,
+            (SIDEBAR_X, 0),
+            (SIDEBAR_X, 0, SIDEBAR_WIDTH, WINDOW_HEIGHT),
+        )
+
+    def _render(self, surface: pygame.Surface, simulation) -> None:
         world = simulation.world
         x0 = SIDEBAR_X
         pygame.draw.rect(surface, PANEL, (x0, 0, SIDEBAR_WIDTH, WINDOW_HEIGHT))

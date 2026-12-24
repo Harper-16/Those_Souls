@@ -29,17 +29,32 @@ class RecurrentMemory:
             else np.asarray(biases, dtype=np.float64)
         )
         self.state = np.zeros(size, dtype=np.float64)
+        self._next = np.empty(size, dtype=np.float64)
+        self._tmp = np.empty(size, dtype=np.float64)
+        self._combined_weights = np.concatenate(
+            (self.input_weights, self.memory_weights), axis=1
+        )
+        self._combined_input = np.empty(size * 2, dtype=np.float64)
+
+    def step(self, inputs) -> np.ndarray:
+        """Advance memory in place using combined weights and buffers."""
+        size = self.size
+        if len(inputs) != size:
+            raise ValueError(f"memory expects {size} input values")
+        if type(inputs) is not np.ndarray:
+            inputs = np.asarray(inputs, dtype=np.float64)
+        combined_input = self._combined_input
+        combined_input[:size] = inputs
+        combined_input[size:] = self.state
+        next_state = self._next
+        np.dot(self._combined_weights, combined_input, out=next_state)
+        next_state += self.biases
+        np.tanh(next_state, out=next_state)
+        self.state, self._next = next_state, self.state
+        return self.state
 
     def update(self, inputs: list[float]) -> np.ndarray:
-        if len(inputs) != self.size:
-            raise ValueError(f"memory expects {self.size} input values")
-        input_values = np.asarray(inputs, dtype=np.float64)
-        self.state = np.tanh(
-            self.input_weights @ input_values
-            + self.memory_weights @ self.state
-            + self.biases
-        )
-        return self.state.copy()
+        return self.step(inputs).copy()
 
     def reset(self) -> None:
-        self.state = np.zeros(self.size, dtype=np.float64)
+        self.state.fill(0.0)

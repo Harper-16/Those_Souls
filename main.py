@@ -38,19 +38,28 @@ def main() -> None:
     renderer = Renderer(screen)
     accumulator = 0.0
     running = True
+    needs_redraw = True
+    last_blink = None
 
     while running:
         frame_time = min(clock.tick(RENDER_FPS) / 1000.0, 0.25)
         accumulator += frame_time
+        redraw = False
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
                 continue
             if renderer.forge.active:
-                renderer.forge.handle_event(event, simulation)
+                handled = renderer.forge.handle_event(event, simulation)
+                if handled and (
+                    event.type != pygame.MOUSEMOTION
+                    or renderer.forge.active_slider is not None
+                ):
+                    redraw = True
                 continue
             if event.type == pygame.KEYDOWN:
+                redraw = True
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_SPACE:
@@ -77,18 +86,37 @@ def main() -> None:
                     name = SYSTEM_ORDER[SYSTEM_KEYS[event.key]]
                     simulation.toggle_system(name)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                redraw = True
                 if renderer.handle_sidebar_click(event.pos, simulation):
                     continue
                 if event.pos[0] < WORLD_PIXEL_WIDTH:
                     simulation.select_at(*event.pos)
 
+        if renderer.forge.active and renderer.forge.focus is not None:
+            try:
+                blink = (pygame.time.get_ticks() // 500) % 2
+            except Exception:
+                blink = None
+        else:
+            blink = None
+        if blink != last_blink:
+            last_blink = blink
+            redraw = True
+
         fixed_dt = simulation.fixed_dt
         while accumulator >= fixed_dt:
+            if not simulation.paused:
+                redraw = True
             simulation.update()
             accumulator -= fixed_dt
 
-        renderer.draw(simulation)
-        pygame.display.flip()
+        if renderer.forge.last_release_message:
+            redraw = True
+
+        if needs_redraw or redraw:
+            renderer.draw(simulation)
+            pygame.display.flip()
+            needs_redraw = False
 
     pygame.quit()
 

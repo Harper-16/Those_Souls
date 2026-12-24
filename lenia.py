@@ -55,6 +55,15 @@ class LeniaField:
         self._kernel = self._build_kernel()
         self._kernel_fft = self._prepare_kernel_fft()
         self.field = self._build_viable_field(seed, blobs).astype(np.float32)
+        shape = self.field.shape
+        self._values = np.empty(shape, dtype=np.float32)
+        self._spectrum = np.empty(
+            (shape[0], shape[1] // 2 + 1), dtype=np.complex64
+        )
+        self._kernel_fft32 = self._kernel_fft.astype(np.complex64)
+        self._potential = np.empty(shape, dtype=np.float32)
+        self._growth = np.empty(shape, dtype=np.float32)
+        self._resource_factor = np.empty(shape, dtype=np.float32)
 
     def _build_viable_field(self, seed: int | None, blobs: int) -> np.ndarray:
         """Seed the field, retrying deterministically until it is self-sustaining.
@@ -160,20 +169,35 @@ class LeniaField:
         """Advance the Lenia field by ``dt`` seconds and return mean biomass."""
         if dt <= 0:
             return float(self.field.mean())
+        resource_factor = None
         if resource is not None:
-            resource = np.asarray(resource, dtype=np.float64)
+            resource = np.asarray(resource, dtype=np.float32)
             if resource.shape != self.field.shape:
                 raise ValueError("resource map must match the Lenia field")
-            resource_factor = np.clip(resource * LENIA_RESOURCE_GAIN, 0.12, 1.0)
-        else:
-            resource_factor = 1.0
-        potential = self._convolve(self.field.astype(np.float64))
-        growth = 2.0 * np.exp(-((potential - LENIA_MU) / LENIA_SIGMA) ** 2) - 1.0
-        self.field = np.clip(
-            self.field + (dt * LENIA_RATE) * growth * resource_factor,
-            0.0,
-            1.0,
-        ).astype(np.float32)
+            resource_factor = self._resource_factor
+            np.multiply(resource, np.float32(LENIA_RESOURCE_GAIN), out=resource_factor)
+            np.clip(resource_factor, np.float32(0.12), np.float32(1.0), out=resource_factor)
+        values = self._values
+        spectrum = self._spectrum
+        potential = self._potential
+        growth = self._growth
+        np.copyto(values, self.field)
+        np.fft.rfft2(values, out=spectrum)
+        np.multiply(spectrum, self._kernel_fft32, out=spectrum)
+        np.fft.irfft2(spectrum, s=values.shape, out=potential)
+        np.subtract(potential, np.float32(LENIA_MU), out=growth)
+        np.divide(growth, np.float32(LENIA_SIGMA), out=growth)
+        np.square(growth, out=growth)
+        np.negative(growth, out=growth)
+        np.exp(growth, out=growth)
+        np.multiply(growth, np.float32(2.0), out=growth)
+        np.subtract(growth, np.float32(1.0), out=growth)
+        np.multiply(growth, np.float32(dt * LENIA_RATE), out=growth)
+        if resource_factor is not None:
+            np.multiply(growth, resource_factor, out=growth)
+        np.add(values, growth, out=values)
+        np.clip(values, np.float32(0.0), np.float32(1.0), out=values)
+        self.field, self._values = values, self.field
         return float(self.field.mean())
 
     # ------------------------------------------------------------- interactions

@@ -57,6 +57,34 @@ class BoidFlock:
             np.column_stack((np.cos(angle), np.sin(angle))) * speed[:, None]
         ).astype(np.float32)
         self.last_threat_count = 0
+        n = self.count
+        self._dx = np.empty((n, n), dtype=np.float32)
+        self._dy = np.empty((n, n), dtype=np.float32)
+        self._distance_sq = np.empty((n, n), dtype=np.float32)
+        self._distance = np.empty((n, n), dtype=np.float32)
+        self._vision = np.empty((n, n), dtype=np.float32)
+        self._vision_bool = np.empty((n, n), dtype=np.bool_)
+        self._neighbor_count = np.empty((n, 1), dtype=np.float32)
+        self._avg = np.empty((n, 2), dtype=np.float32)
+        self._avg_dx = np.empty(n, dtype=np.float32)
+        self._avg_dy = np.empty(n, dtype=np.float32)
+        self._centre = np.empty((n, 2), dtype=np.float32)
+        self._separation = np.empty((n, n), dtype=np.float32)
+        self._away = np.empty((n, 2), dtype=np.float32)
+        self._tmp2d = np.empty((n, n), dtype=np.float32)
+        self._tmp_vec = np.empty((n, 2), dtype=np.float32)
+        self._align_desired = np.empty((n, 2), dtype=np.float32)
+        self._align_steer = np.empty((n, 2), dtype=np.float32)
+        self._cohesion_desired = np.empty((n, 2), dtype=np.float32)
+        self._cohesion_steer = np.empty((n, 2), dtype=np.float32)
+        self._separation_desired = np.empty((n, 2), dtype=np.float32)
+        self._separation_steer = np.empty((n, 2), dtype=np.float32)
+        self._threat_steer = np.zeros((n, 2), dtype=np.float32)
+        self._steering = np.empty((n, 2), dtype=np.float32)
+        self._lengths = np.empty(n, dtype=np.float32)
+        self._speeds = np.empty(n, dtype=np.float32)
+        self._safe = np.empty(n, dtype=np.float32)
+        self._scale = np.empty(n, dtype=np.float32)
 
     # ------------------------------------------------------------------ motion
     def advance(self, dt: float, threats: np.ndarray | list | None = None) -> None:
@@ -70,46 +98,83 @@ class BoidFlock:
         velocities = self.velocities
 
         # Pairwise wrapped displacement from boid i to boid j.
-        dx = positions[None, :, 0] - positions[:, None, 0]
-        dx -= width * np.round(dx / width)
-        dy = positions[None, :, 1] - positions[:, None, 1]
-        dy -= height * np.round(dy / height)
-        distance_sq = dx * dx + dy * dy
+        dx = self._dx
+        dy = self._dy
+        distance_sq = self._distance_sq
+        distance = self._distance
+        tmp2d = self._tmp2d
+        np.subtract(positions[None, :, 0], positions[:, None, 0], out=dx)
+        np.divide(dx, width, out=tmp2d)
+        np.round(tmp2d, out=tmp2d)
+        np.multiply(tmp2d, width, out=tmp2d)
+        np.subtract(dx, tmp2d, out=dx)
+        np.subtract(positions[None, :, 1], positions[:, None, 1], out=dy)
+        np.divide(dy, height, out=tmp2d)
+        np.round(tmp2d, out=tmp2d)
+        np.multiply(tmp2d, height, out=tmp2d)
+        np.subtract(dy, tmp2d, out=dy)
+        np.multiply(dx, dx, out=distance_sq)
+        np.multiply(dy, dy, out=tmp2d)
+        np.add(distance_sq, tmp2d, out=distance_sq)
         np.fill_diagonal(distance_sq, np.float32(1e12))
-        distance = np.sqrt(distance_sq)
+        np.sqrt(distance_sq, out=distance)
 
-        vision_mask = (distance < BOID_VISION_RADIUS).astype(np.float32)
-        neighbor_count = np.maximum(vision_mask.sum(axis=1, keepdims=True), 1.0)
+        vision = self._vision
+        np.less(distance, np.float32(BOID_VISION_RADIUS), out=self._vision_bool)
+        vision[:] = self._vision_bool
+        neighbor_count = self._neighbor_count
+        np.sum(vision, axis=1, keepdims=True, out=neighbor_count)
+        np.maximum(neighbor_count, np.float32(1.0), out=neighbor_count)
 
         # Alignment: average neighbour velocity.
-        average_velocity = (
-            np.einsum("ij,jk->ik", vision_mask, velocities) / neighbor_count
-        )
-        align_desired = self._limit_vectors(average_velocity, BOID_MAX_SPEED)
-        align_steer = align_desired - velocities
+        average_velocity = self._avg
+        np.dot(vision, velocities, out=average_velocity)
+        np.divide(average_velocity, neighbor_count, out=average_velocity)
+        align_steer = self._align_steer
+        self._limit_into(average_velocity, BOID_MAX_SPEED, self._align_desired)
+        np.subtract(self._align_desired, velocities, out=align_steer)
 
         # Cohesion: vector toward the wrapped centre of nearby neighbours.
-        avg_dx = (dx * vision_mask).sum(axis=1) / neighbor_count[:, 0]
-        avg_dy = (dy * vision_mask).sum(axis=1) / neighbor_count[:, 0]
-        centre = np.column_stack((avg_dx, avg_dy))
-        cohesion_desired = self._limit_vectors(centre, BOID_MAX_SPEED)
-        cohesion_steer = cohesion_desired - velocities
+        avg_dx = self._avg_dx
+        avg_dy = self._avg_dy
+        np.multiply(dx, vision, out=tmp2d)
+        np.sum(tmp2d, axis=1, out=avg_dx)
+        np.divide(avg_dx, neighbor_count[:, 0], out=avg_dx)
+        np.multiply(dy, vision, out=tmp2d)
+        np.sum(tmp2d, axis=1, out=avg_dy)
+        np.divide(avg_dy, neighbor_count[:, 0], out=avg_dy)
+        centre = self._centre
+        centre[:, 0] = avg_dx
+        centre[:, 1] = avg_dy
+        cohesion_steer = self._cohesion_steer
+        self._limit_into(centre, BOID_MAX_SPEED, self._cohesion_desired)
+        np.subtract(self._cohesion_desired, velocities, out=cohesion_steer)
 
         # Separation: push away from crowded neighbours, stronger when close.
-        separation_mask = ((distance < BOID_SEPARATION_RADIUS) & (distance > 1e-4)).astype(np.float32)
-        inverse = np.where(distance > 1e-4, 1.0 / distance, 0.0)
-        weight = np.maximum(
-            np.float32(0.0),
-            np.float32(1.0) - distance / np.float32(BOID_SEPARATION_RADIUS),
+        separation = self._separation
+        np.divide(np.float32(1.0), distance, out=separation)
+        np.divide(
+            distance, np.float32(BOID_SEPARATION_RADIUS), out=tmp2d
         )
-        away_x = (-dx * inverse * weight * separation_mask).sum(axis=1)
-        away_y = (-dy * inverse * weight * separation_mask).sum(axis=1)
-        away = np.column_stack((away_x, away_y))
-        separation_desired = self._limit_vectors(away, BOID_MAX_SPEED)
-        separation_steer = separation_desired - velocities
+        np.subtract(np.float32(1.0), tmp2d, out=tmp2d)
+        np.maximum(tmp2d, np.float32(0.0), out=tmp2d)
+        np.multiply(separation, tmp2d, out=separation)
+        separation[distance <= np.float32(1e-4)] = 0.0
+        separation[distance >= np.float32(BOID_SEPARATION_RADIUS)] = 0.0
+        away = self._away
+        np.multiply(dx, separation, out=tmp2d)
+        np.sum(tmp2d, axis=1, out=away[:, 0])
+        np.negative(away[:, 0], out=away[:, 0])
+        np.multiply(dy, separation, out=tmp2d)
+        np.sum(tmp2d, axis=1, out=away[:, 1])
+        np.negative(away[:, 1], out=away[:, 1])
+        separation_steer = self._separation_steer
+        self._limit_into(away, BOID_MAX_SPEED, self._separation_desired)
+        np.subtract(self._separation_desired, velocities, out=separation_steer)
 
         # Predator avoidance from organism positions supplied by the world.
-        threat_steer = np.zeros((n, 2), dtype=np.float32)
+        threat_steer = self._threat_steer
+        threat_steer.fill(0.0)
         self.last_threat_count = 0
         if threats is not None:
             threat_array = np.asarray(threats, dtype=np.float32)
@@ -131,35 +196,65 @@ class BoidFlock:
                 # Direction from threat to boid.
                 fx = (tdx / td * influence).sum(axis=1)
                 fy = (tdy / td * influence).sum(axis=1)
-                flee = np.column_stack((fx, fy))
-                flee_desired = self._limit_vectors(flee, BOID_MAX_SPEED)
-                threat_steer = flee_desired - velocities
+                flee = self._tmp_vec
+                flee[:, 0] = fx
+                flee[:, 1] = fy
+                self._limit_into(flee, BOID_MAX_SPEED, self._align_desired)
+                np.subtract(self._align_desired, velocities, out=threat_steer)
 
         wander = self._rng.normal(
             0.0, BOID_WANDER_STRENGTH, size=(n, 2)
         ).astype(np.float32)
 
-        steering = (
-            BOID_SEPARATION_WEIGHT * separation_steer
-            + BOID_ALIGNMENT_WEIGHT * align_steer
-            + BOID_COHESION_WEIGHT * cohesion_steer
-            + BOID_THREAT_WEIGHT * threat_steer
-            + wander
+        steering = self._steering
+        tmp_vec = self._tmp_vec
+        np.multiply(
+            separation_steer, np.float32(BOID_SEPARATION_WEIGHT), out=steering
         )
-        steering = self._limit_vectors(steering, BOID_MAX_ACCEL)
-        new_velocities = velocities + steering * np.float32(dt)
-        speeds = np.hypot(new_velocities[:, 0], new_velocities[:, 1])
+        np.multiply(
+            align_steer, np.float32(BOID_ALIGNMENT_WEIGHT), out=tmp_vec
+        )
+        np.add(steering, tmp_vec, out=steering)
+        np.multiply(
+            cohesion_steer, np.float32(BOID_COHESION_WEIGHT), out=tmp_vec
+        )
+        np.add(steering, tmp_vec, out=steering)
+        np.multiply(
+            threat_steer, np.float32(BOID_THREAT_WEIGHT), out=tmp_vec
+        )
+        np.add(steering, tmp_vec, out=steering)
+        np.add(steering, wander, out=steering)
+        self._limit_into(steering, BOID_MAX_ACCEL, steering)
+        np.multiply(steering, np.float32(dt), out=steering)
+        np.add(velocities, steering, out=velocities)
+        speeds = self._speeds
+        np.hypot(velocities[:, 0], velocities[:, 1], out=speeds)
         # Respect minimum and maximum cruise speeds.
         too_slow = speeds < BOID_MIN_SPEED
         too_fast = speeds > BOID_MAX_SPEED
-        safe = np.maximum(speeds, np.float32(1e-6))
-        scale = np.ones(n, dtype=np.float32)
-        scale = np.where(too_slow, np.float32(BOID_MIN_SPEED) / safe, scale)
-        scale = np.where(too_fast, np.float32(BOID_MAX_SPEED) / safe, scale)
-        new_velocities *= scale[:, None]
-        self.velocities = new_velocities
-        self.positions[:, 0] = (positions[:, 0] + new_velocities[:, 0] * np.float32(dt)) % width
-        self.positions[:, 1] = (positions[:, 1] + new_velocities[:, 1] * np.float32(dt)) % height
+        safe = self._safe
+        np.maximum(speeds, np.float32(1e-6), out=safe)
+        scale = self._scale
+        np.copyto(scale, np.float32(1.0))
+        np.divide(np.float32(BOID_MIN_SPEED), safe, out=scale, where=too_slow)
+        np.divide(np.float32(BOID_MAX_SPEED), safe, out=scale, where=too_fast)
+        np.multiply(velocities, scale[:, None], out=velocities)
+        self.positions[:, 0] = (
+            positions[:, 0] + velocities[:, 0] * np.float32(dt)
+        ) % width
+        self.positions[:, 1] = (
+            positions[:, 1] + velocities[:, 1] * np.float32(dt)
+        ) % height
+
+    def _limit_into(
+        self, vectors: np.ndarray, maximum: float, out: np.ndarray
+    ) -> None:
+        lengths = self._lengths
+        np.hypot(vectors[:, 0], vectors[:, 1], out=lengths)
+        np.copyto(out, vectors)
+        too_long = lengths > maximum
+        if np.any(too_long):
+            out[too_long] *= (maximum / lengths[too_long])[:, None]
 
     @staticmethod
     def _limit_vectors(vectors: np.ndarray, maximum: float) -> np.ndarray:
